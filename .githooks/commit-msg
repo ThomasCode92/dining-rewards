@@ -1,0 +1,23 @@
+#!/bin/sh
+
+subject=$(head -n1 "$1")
+
+# Let merges, reverts, and fixup/squash commits through
+[[ "$subject" =~ ^(Merge|Revert|fixup!|squash!) ]] && exit 0
+
+pattern='^(feat|fix|docs|style|refactor|perf|test|build|ci|chore)(\([a-z0-9._/-]+\))?!?: .+'
+
+if ! [[ "$subject" =~ $pattern ]]; then
+  cat >&2 <<'EOF'
+❌ Commit message does not follow Conventional Commits.
+
+  Format:   <type>(<optional scope>)<!>: <description>
+  Types:    feat fix docs style refactor perf test build ci chore
+  Examples: feat(auth): add OAuth login
+            fix!: drop support for Node 16
+
+EOF
+  exit 1
+fi
+
+echo "✅ Commit message follows Conventional Commits."
