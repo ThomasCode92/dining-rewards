@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import common.money.MonetaryAmount;
 
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 
 import rewards.Dining;
@@ -27,6 +28,7 @@ public class RewardNetworkImplTest {
     /** The object being tested. */
     private RewardNetworkImpl rewardNetwork;
 
+    // TODO-09: Review the test setup
     @BeforeEach
     void setUp() {
         // Create stubs to facilitate fast in-memory testing with dummy data and no external
@@ -40,7 +42,11 @@ public class RewardNetworkImplTest {
                 new RewardNetworkImpl(accountRepository, restaurantRepository, rewardRepository);
     }
 
+    // TODO-10: Test RewardNetworkImpl class
+    // - Remove the @Disabled annotation below.
+    // - Run this JUnit test. Verify it passes.
     @Test
+    @Disabled
     void testRewardForDining() {
         // create a new dining of 100.00 charged to credit card '1234123412341234' by merchant
         // '123457890' as test input
