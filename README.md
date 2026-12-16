@@ -8,9 +8,10 @@
 
 ## 📋Table of Contents
 
-| Section      | Description                                | Documentation                                                  |
-|--------------|--------------------------------------------|----------------------------------------------------------------|
-| Introduction | Overview of the Dining Rewards application | [Rewards Reference Domain](./docs/rewards-reference-domain.md) |
+| Section      | Description                                | Documentation                                                  | Checkout |
+|--------------|--------------------------------------------|----------------------------------------------------------------|----------|
+| Introduction | Overview of the Dining Rewards application | [Rewards Reference Domain](./docs/rewards-reference-domain.md) | / |
+| Spring Overview | Understand the basic workflow of the application | [Spring Overview Lab](./docs/labs/spring-overview-lab.md) | `git checkout labs/spring-overview` | 
 
 ## ☑️ Prerequisites
 
