@@ -66,6 +66,16 @@ public class MonetaryAmount {
         return new MonetaryAmount(value.multiply(percentage.asBigDecimal()));
     }
 
+    /**
+     * Get this amount as a big decimal. Useful for when a BigDecimal type is needed by an external
+     * API or system.
+     *
+     * @return this amount as a big decimal
+     */
+    public BigDecimal asBigDecimal() {
+        return value;
+    }
+
     @Override
     public boolean equals(Object o) {
         if (o instanceof MonetaryAmount other) {

@@ -26,6 +26,24 @@ public class Beneficiary {
         this.allocationPercentage = allocationPercentage;
     }
 
+    /**
+     * Creates a new account beneficiary.
+     *
+     * <p>This constructor should be called by privileged objects responsible for reconstituting an
+     * existing Account object from some external form such as a collection of database records.
+     * Marked package-private to indicate this constructor should never be called by general
+     * application code.
+     *
+     * @param name the name of the beneficiary
+     * @param allocationPercentage the beneficiary's allocation percentage within its account
+     * @param savings the total amount saved to-date for this beneficiary
+     */
+    Beneficiary(String name, Percentage allocationPercentage, MonetaryAmount savings) {
+        this.name = name;
+        this.allocationPercentage = allocationPercentage;
+        this.savings = savings;
+    }
+
     /** Returns the beneficiary name. */
     public String getName() {
         return name;

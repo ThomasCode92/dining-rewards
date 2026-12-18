@@ -1,9 +1,11 @@
 package rewards.internal.account;
 
+import static java.util.Collections.unmodifiableSet;
 import static java.util.HashSet.newHashSet;
 
 import common.money.MonetaryAmount;
 import common.money.Percentage;
+import common.repository.Entity;
 
 import rewards.AccountContribution;
 import rewards.AccountContribution.Distribution;
@@ -20,7 +22,7 @@ import java.util.Set;
  *
  * <p>An entity. An aggregate.
  */
-public class Account {
+public class Account extends Entity {
 
     private final String number;
 
@@ -45,6 +47,18 @@ public class Account {
     }
 
     /**
+     * Returns the beneficiaries for this account.
+     *
+     * <p>Callers should not attempt to hold on or modify the returned set. This method should only
+     * be used transitively; for example, called to facilitate account reporting.
+     *
+     * @return the beneficiaries of this account
+     */
+    public Set<Beneficiary> getBeneficiaries() {
+        return unmodifiableSet(beneficiaries);
+    }
+
+    /**
      * Add a single beneficiary with the specified allocation percentage.
      *
      * @param beneficiaryName the name of the beneficiary (should be unique)
@@ -52,6 +66,16 @@ public class Account {
      */
     public void addBeneficiary(String beneficiaryName, Percentage allocationPercentage) {
         beneficiaries.add(new Beneficiary(beneficiaryName, allocationPercentage));
+    }
+
+    /**
+     * Used to restore an allocated beneficiary. Should only be called by the repository responsible
+     * for reconstituting this account.
+     *
+     * @param beneficiary the beneficiary
+     */
+    void restoreBeneficiary(Beneficiary beneficiary) {
+        beneficiaries.add(beneficiary);
     }
 
     /**
