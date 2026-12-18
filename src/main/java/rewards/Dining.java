@@ -82,4 +82,9 @@ public class Dining {
     public String getMerchantNumber() {
         return merchantNumber;
     }
+
+    /** Returns the date this dining occurred on. */
+    public SimpleDate getDate() {
+        return date;
+    }
 }

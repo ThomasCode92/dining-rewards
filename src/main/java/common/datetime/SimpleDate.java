@@ -22,4 +22,9 @@ public class SimpleDate {
     public static SimpleDate today() {
         return new SimpleDate(now(ZoneId.systemDefault()));
     }
+
+    /** Returns the underlying LocalDate representation of this simple date. */
+    public LocalDate asLocalDate() {
+        return base;
+    }
 }
