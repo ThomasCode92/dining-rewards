@@ -20,6 +20,12 @@ public class Restaurant {
 
     private Percentage benefitPercentage;
 
+    /**
+     * Creates a new restaurant
+     *
+     * @param number the restaurant's merchant number
+     * @param name the name of the restaurant
+     */
     public Restaurant(String number, String name) {
         this.number = number;
         this.name = name;
