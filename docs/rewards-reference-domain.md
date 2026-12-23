@@ -89,13 +89,13 @@ objects from their relational representations.
   accounting purposes. It holds the same data as the `RewardConfirmation` in the
   diagram (Figure 5) above.
 
-## 🗃️ Data Model
+## 🗃️ Reward Dining Database Schema
 
-The application uses a relational schema centered around:
+![Database schema](./diagrams/database-schema.excalidraw.png)
 
-- `T_ACCOUNT` / `T_ACCOUNT_BENEFICIARY` for member accounts and beneficiaries
-- `T_RESTAURANT` for participating restaurants and benefit percentages
-- `T_REWARD` for confirmed reward transactions
+Tests run against a database populated with sample accounts and restaurants.
+There are 2 scripts provided, they are available as classpath resources:
 
-Labs typically run against a test database populated with sample accounts and
-restaurants.
+- [schema.sql](../src/test/resources/db/schema.sql) - creates the necessary
+  tables, and
+- [data.sql](../src/test/resources/db/data.sql) - adds test data
