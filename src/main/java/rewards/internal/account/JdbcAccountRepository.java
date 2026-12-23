@@ -5,8 +5,6 @@ import common.money.Percentage;
 
 import org.springframework.dao.EmptyResultDataAccessException;
 
-import java.sql.Connection;
-import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 
@@ -16,6 +14,21 @@ import javax.sql.DataSource;
 public class JdbcAccountRepository implements AccountRepository {
 
     private DataSource dataSource;
+
+    private static final String FIND_BY_CREDIT_CARD_SQL = """
+            SELECT a.id AS id, a.number AS account_number, a.name AS account_name,
+                   c.number AS credit_card_number,
+                   b.name AS beneficiary_name, b.allocation_percentage AS beneficiary_allocation_percentage, b.savings AS beneficiary_savings
+            FROM account a
+            JOIN account_credit_card c on c.account_id = a.id
+            LEFT OUTER JOIN account_beneficiary b on b.account_id = a.id
+            WHERE c.number = ?
+        """;
+
+    private static final String UPDATE_BENEFICIARY_SQL = """
+            UPDATE account_beneficiary SET savings = ?
+            WHERE account_id = ? AND name = ?
+        """;
 
     /**
      * Sets the data source this repository will use to load accounts.
@@ -28,115 +41,42 @@ public class JdbcAccountRepository implements AccountRepository {
 
     @Override
     public Account findByCreditCard(String creditCardNumber) {
-
-        String sql =
-                "select a.ID as ID, a.NUMBER as ACCOUNT_NUMBER, a.NAME as ACCOUNT_NAME, c.NUMBER as CREDIT_CARD_NUMBER, "
-                        + "	b.NAME as BENEFICIARY_NAME, b.ALLOCATION_PERCENTAGE as BENEFICIARY_ALLOCATION_PERCENTAGE, b.SAVINGS as BENEFICIARY_SAVINGS "
-                        + "from T_ACCOUNT a "
-                        + "join T_ACCOUNT_CREDIT_CARD c on c.ACCOUNT_ID = a.ID "
-                        + "left outer join T_ACCOUNT_BENEFICIARY b on b.ACCOUNT_ID = a.ID "
-                        + "where c.NUMBER = ?";
-
-        Account account = null;
-        Connection conn = null;
-        PreparedStatement ps = null;
-        ResultSet rs = null;
-        try {
-            conn = dataSource.getConnection();
-            ps = conn.prepareStatement(sql);
+        try (var conn = dataSource.getConnection();
+                var ps = conn.prepareStatement(FIND_BY_CREDIT_CARD_SQL)) {
             ps.setString(1, creditCardNumber);
-            rs = ps.executeQuery();
-            account = mapAccount(rs);
+
+            try (var rs = ps.executeQuery()) {
+                return mapAccount(rs);
+            }
         } catch (SQLException e) {
             throw new RuntimeException("SQL exception occurred finding by credit card number", e);
-        } finally {
-            if (rs != null) {
-                try {
-                    // Close to prevent database cursor exhaustion
-                    rs.close();
-                } catch (SQLException ex) {
-                }
-            }
-            if (ps != null) {
-                try {
-                    // Close to prevent database cursor exhaustion
-                    ps.close();
-                } catch (SQLException ex) {
-                }
-            }
-            if (conn != null) {
-                try {
-                    // Close to prevent database connection exhaustion
-                    conn.close();
-                } catch (SQLException ex) {
-                }
-            }
-        }
-        return account;
-    }
-
-    @Override
-    public void updateBeneficiaries(Account account) {
-        String sql =
-                "update T_ACCOUNT_BENEFICIARY SET SAVINGS = ? where ACCOUNT_ID = ? and NAME = ?";
-        Connection conn = null;
-        PreparedStatement ps = null;
-        try {
-            conn = dataSource.getConnection();
-            ps = conn.prepareStatement(sql);
-            for (Beneficiary beneficiary : account.getBeneficiaries()) {
-                ps.setBigDecimal(1, beneficiary.getSavings().asBigDecimal());
-                ps.setLong(2, account.getEntityId());
-                ps.setString(3, beneficiary.getName());
-                ps.executeUpdate();
-            }
-        } catch (SQLException e) {
-            throw new RuntimeException("SQL exception occurred updating beneficiary savings", e);
-        } finally {
-            if (ps != null) {
-                try {
-                    // Close to prevent database cursor exhaustion
-                    ps.close();
-                } catch (SQLException ex) {
-                }
-            }
-            if (conn != null) {
-                try {
-                    // Close to prevent database connection exhaustion
-                    conn.close();
-                } catch (SQLException ex) {
-                }
-            }
         }
     }
 
     /**
-     * Map the rows returned from the join of T_ACCOUNT and T_ACCOUNT_BENEFICIARY to a
+     * Map the rows returned from the join of ACCOUNT and ACCOUNT_BENEFICIARY to a
      * fully-reconstituted Account aggregate.
      *
      * @param rs the set of rows returned from the query
      * @return the mapped Account aggregate
-     * @throws SQLException an exception occurred extracting data from the result set
+     * @throws EmptyResultDataAccessException if the result set contains no rows
      */
     private Account mapAccount(ResultSet rs) throws SQLException {
-        Account account = null;
-        while (rs.next()) {
-            if (account == null) {
-                String number = rs.getString("ACCOUNT_NUMBER");
-                String name = rs.getString("ACCOUNT_NAME");
-                account = new Account(number, name);
-                // set internal entity identifier (primary key)
-                account.setEntityId(rs.getLong("ID"));
-            }
-            Beneficiary b = mapBeneficiary(rs);
-            if (b != null) {
-                account.restoreBeneficiary(b);
-            }
-        }
-        if (account == null) {
-            // no rows returned - throw an empty result exception
+        if (!rs.next()) {
             throw new EmptyResultDataAccessException(1);
         }
+
+        var id = rs.getLong("id");
+        var number = rs.getString("account_number");
+        var name = rs.getString("account_name");
+
+        var account = new Account(number, name);
+        account.setEntityId(id);
+
+        do {
+            account.restoreBeneficiary(mapBeneficiary(rs));
+        } while (rs.next());
+
         return account;
     }
 
@@ -148,14 +88,25 @@ public class JdbcAccountRepository implements AccountRepository {
      * @throws SQLException an exception occurred extracting data from the result set
      */
     private Beneficiary mapBeneficiary(ResultSet rs) throws SQLException {
-        String name = rs.getString("BENEFICIARY_NAME");
-        if (name == null) {
-            // apparently no beneficiary for this
-            return null;
-        }
-        MonetaryAmount savings = MonetaryAmount.valueOf(rs.getString("BENEFICIARY_SAVINGS"));
-        Percentage allocationPercentage =
-                Percentage.valueOf(rs.getString("BENEFICIARY_ALLOCATION_PERCENTAGE"));
+        var name = rs.getString("beneficiary_name");
+        var savings = MonetaryAmount.valueOf(rs.getString("beneficiary_savings"));
+        var allocationPercentage =
+                Percentage.valueOf(rs.getString("beneficiary_allocation_percentage"));
         return new Beneficiary(name, allocationPercentage, savings);
+    }
+
+    @Override
+    public void updateBeneficiaries(Account account) {
+        try (var conn = dataSource.getConnection();
+                var ps = conn.prepareStatement(UPDATE_BENEFICIARY_SQL)) {
+            for (var beneficiary : account.getBeneficiaries()) {
+                ps.setBigDecimal(1, beneficiary.getSavings().asBigDecimal());
+                ps.setLong(2, account.getEntityId());
+                ps.setString(3, beneficiary.getName());
+                ps.executeBatch();
+            }
+        } catch (SQLException e) {
+            throw new RuntimeException("SQL exception occurred updating beneficiary savings", e);
+        }
     }
 }

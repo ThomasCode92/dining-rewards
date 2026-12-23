@@ -6,10 +6,7 @@ import rewards.AccountContribution;
 import rewards.Dining;
 import rewards.RewardConfirmation;
 
-import java.sql.Connection;
 import java.sql.Date;
-import java.sql.PreparedStatement;
-import java.sql.ResultSet;
 import java.sql.SQLException;
 
 import javax.sql.DataSource;
@@ -22,10 +19,13 @@ public class JdbcRewardRepository implements RewardRepository {
 
     private DataSource dataSource;
 
-    private final String sql = """
-                INSERT INTO T_REWARD (CONFIRMATION_NUMBER, REWARD_AMOUNT, REWARD_DATE, ACCOUNT_NUMBER, DINING_MERCHANT_NUMBER, DINING_DATE, DINING_AMOUNT)
-                VALUES (?, ?, ?, ?, ?, ?, ?);
-            """;
+    private static final String INSERT_CONFIRMATION_SQL = """
+            INSERT INTO reward (confirmation_number, reward_amount, reward_date, account_number, dining_merchant_number, dining_date, dining_amount)
+            VALUES (?, ?, ?, ?, ?, ?, ?)
+        """;
+
+    private static final String CONFIRMATION_NUMBER_SQL =
+            "SELECT NEXTVAL('reward_confirmation_number_seq')";
 
     /**
      * Sets the data source this repository will use to insert rewards.
@@ -38,14 +38,10 @@ public class JdbcRewardRepository implements RewardRepository {
 
     @Override
     public RewardConfirmation confirmReward(AccountContribution contribution, Dining dining) {
-        String sql =
-                "insert into T_REWARD (CONFIRMATION_NUMBER, REWARD_AMOUNT, REWARD_DATE, ACCOUNT_NUMBER, DINING_MERCHANT_NUMBER, DINING_DATE, DINING_AMOUNT) values (?, ?, ?, ?, ?, ?, ?)";
-        Connection conn = null;
-        PreparedStatement ps = null;
-        try {
-            conn = dataSource.getConnection();
-            ps = conn.prepareStatement(sql);
-            String confirmationNumber = nextConfirmationNumber();
+        try (var connection = dataSource.getConnection();
+                var ps = connection.prepareStatement(INSERT_CONFIRMATION_SQL)) {
+            var confirmationNumber = nextConfirmationNumber();
+
             ps.setString(1, confirmationNumber);
             ps.setBigDecimal(2, contribution.amount().asBigDecimal());
             ps.setDate(3, Date.valueOf(today().asLocalDate()));
@@ -54,62 +50,26 @@ public class JdbcRewardRepository implements RewardRepository {
             ps.setDate(6, Date.valueOf(dining.getDate().asLocalDate()));
             ps.setBigDecimal(7, dining.getAmount().asBigDecimal());
             ps.execute();
+
             return new RewardConfirmation(confirmationNumber, contribution);
         } catch (SQLException e) {
             throw new RuntimeException("SQL exception occurred inserting reward record", e);
-        } finally {
-            if (ps != null) {
-                try {
-                    // Close to prevent database cursor exhaustion
-                    ps.close();
-                } catch (SQLException ex) {
-                }
-            }
-            if (conn != null) {
-                try {
-                    // Close to prevent database connection exhaustion
-                    conn.close();
-                } catch (SQLException ex) {
-                }
-            }
         }
     }
 
+    /**
+     * Retrieves the next confirmation number from the sequence.
+     *
+     * @return the next confirmation number
+     */
     private String nextConfirmationNumber() {
-        String sql = "select nextval('S_REWARD_CONFIRMATION_NUMBER')";
-        Connection conn = null;
-        PreparedStatement ps = null;
-        ResultSet rs = null;
-        try {
-            conn = dataSource.getConnection();
-            ps = conn.prepareStatement(sql);
-            rs = ps.executeQuery();
+        try (var conn = dataSource.getConnection();
+                var ps = conn.prepareStatement(CONFIRMATION_NUMBER_SQL);
+                var rs = ps.executeQuery()) {
             rs.next();
             return rs.getString(1);
         } catch (SQLException e) {
             throw new RuntimeException("SQL exception getting next confirmation number", e);
-        } finally {
-            if (rs != null) {
-                try {
-                    // Close to prevent database cursor exhaustion
-                    rs.close();
-                } catch (SQLException ex) {
-                }
-            }
-            if (ps != null) {
-                try {
-                    // Close to prevent database cursor exhaustion
-                    ps.close();
-                } catch (SQLException ex) {
-                }
-            }
-            if (conn != null) {
-                try {
-                    // Close to prevent database connection exhaustion
-                    conn.close();
-                } catch (SQLException ex) {
-                }
-            }
         }
     }
 }

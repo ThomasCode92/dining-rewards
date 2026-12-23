@@ -4,8 +4,6 @@ import common.money.Percentage;
 
 import org.springframework.dao.EmptyResultDataAccessException;
 
-import java.sql.Connection;
-import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 
@@ -15,6 +13,12 @@ import javax.sql.DataSource;
 public class JdbcRestaurantRepository implements RestaurantRepository {
 
     private DataSource dataSource;
+
+    private static final String FIND_BY_MERCHANT_NUMBER_SQL = """
+            SELECT merchant_number, name, benefit_percentage
+            FROM restaurant
+            WHERE merchant_number = ?
+        """;
 
     /**
      * Sets the data source this repository will use to load restaurants.
@@ -27,61 +31,32 @@ public class JdbcRestaurantRepository implements RestaurantRepository {
 
     @Override
     public Restaurant findByMerchantNumber(String merchantNumber) {
-        String sql =
-                "select MERCHANT_NUMBER, NAME, BENEFIT_PERCENTAGE from T_RESTAURANT where MERCHANT_NUMBER = ?";
-        Restaurant restaurant = null;
-        Connection conn = null;
-        PreparedStatement ps = null;
-        ResultSet rs = null;
-        try {
-            conn = dataSource.getConnection();
-            ps = conn.prepareStatement(sql);
+
+        try (var conn = dataSource.getConnection();
+                var ps = conn.prepareStatement(FIND_BY_MERCHANT_NUMBER_SQL)) {
             ps.setString(1, merchantNumber);
-            rs = ps.executeQuery();
-            advanceToNextRow(rs);
-            restaurant = mapRestaurant(rs);
+
+            try (var rs = ps.executeQuery()) {
+                return mapRestaurant(rs);
+            }
         } catch (SQLException e) {
             throw new RuntimeException("SQL exception occurred finding by merchant number", e);
-        } finally {
-            if (rs != null) {
-                try {
-                    // Close to prevent database cursor exhaustion
-                    rs.close();
-                } catch (SQLException ex) {
-                }
-            }
-            if (ps != null) {
-                try {
-                    // Close to prevent database cursor exhaustion
-                    ps.close();
-                } catch (SQLException ex) {
-                }
-            }
-            if (conn != null) {
-                try {
-                    // Close to prevent database connection exhaustion
-                    conn.close();
-                } catch (SQLException ex) {
-                }
-            }
         }
-        return restaurant;
     }
 
     /**
-     * Maps a row returned from a query of T_RESTAURANT to a Restaurant object.
+     * Maps a row returned from a query of RESTAURANT to a Restaurant object.
      *
      * @param rs the result set with its cursor positioned at the current row
      */
     private Restaurant mapRestaurant(ResultSet rs) throws SQLException {
-        // get the row column data
-        String name = rs.getString("NAME");
-        String number = rs.getString("MERCHANT_NUMBER");
-        Percentage benefitPercentage = Percentage.valueOf(rs.getString("BENEFIT_PERCENTAGE"));
-        // map to the object
-        Restaurant restaurant = new Restaurant(number, name);
-        restaurant.setBenefitPercentage(benefitPercentage);
-        return restaurant;
+        advanceToNextRow(rs); // go to the first row of the result set
+
+        var name = rs.getString("name");
+        var number = rs.getString("merchant_number");
+        var benefitPercentage = Percentage.valueOf(rs.getString("benefit_percentage"));
+
+        return mapRestaurant(name, number, benefitPercentage);
     }
 
     /**
@@ -89,12 +64,24 @@ public class JdbcRestaurantRepository implements RestaurantRepository {
      *
      * @param rs the ResultSet to advance
      * @throws EmptyResultDataAccessException if there is no next row
-     * @throws SQLException
      */
-    private void advanceToNextRow(ResultSet rs)
-            throws EmptyResultDataAccessException, SQLException {
+    private void advanceToNextRow(ResultSet rs) throws SQLException {
         if (!rs.next()) {
             throw new EmptyResultDataAccessException(1);
         }
+    }
+
+    /**
+     * Maps the given restaurant details to a Restaurant object.
+     *
+     * @param name the name of the restaurant
+     * @param merchantNumber the merchant number of the restaurant
+     * @param benefitPercentage the benefit percentage of the restaurant
+     */
+    private Restaurant mapRestaurant(
+            String name, String merchantNumber, Percentage benefitPercentage) {
+        var restaurant = new Restaurant(merchantNumber, name);
+        restaurant.setBenefitPercentage(benefitPercentage);
+        return restaurant;
     }
 }
